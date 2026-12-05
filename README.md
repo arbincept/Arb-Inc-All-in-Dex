@@ -31,7 +31,7 @@ Built and maintained by **[Luca Celebrano · @Lukecele](https://github.com/Lukec
 | **Lending and staking** | Open the [Earn gateway](https://arbitrage-inc.exchange/vaults), which links to the separate Earn application. |
 | **Protocol telemetry** | Explore the dashboard and [public DefiLlama metrics](https://defillama.com/protocol/arbitrage-inc). |
 
-Built with **Next.js, React, TypeScript, viem, and wagmi**, with a PWA manifest for mobile installation.
+Built with **Next.js, React, TypeScript, ethers, and Web3-Onboard**, with a PWA manifest for mobile installation.
 
 ## Try it
 
@@ -58,7 +58,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000).
 
-**Configuration:** [.env.example](.env.example) lists provider settings. All DEX operations (swaps, limit orders, and bridging) are non-custodial and execute client-side via the user's Web3 wallet. Token holder revenue sharing is handled automatically on-chain through RevShare (50% to qualified holders, 50% to protocol operations), completely eliminating the need for server-side hot signers or reward claim custody. Optional companion telemetry/leaderboard endpoints can use `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` when enabled. Keep all provider secrets outside `NEXT_PUBLIC_*` variables.
+**Configuration:** [.env.example](.env.example) lists optional provider settings. All DEX operations (swaps, limit orders, and bridging) are non-custodial and execute client-side via the user's Web3 wallet. Token holder revenue sharing is handled automatically on-chain through RevShare (50% to qualified holders, 50% split 25/25 for protocol development and operations), eliminating server-side hot signers, off-chain Redis/points accounting, and manual reward claims. Keep all provider secrets outside `NEXT_PUBLIC_*` variables.
 
 ### Project checks
 
@@ -72,8 +72,8 @@ The test command covers financial math and Web3 security logic. These commands a
 ## How it fits together
 
 - **Wallet-based trading:** the frontend connects a user's wallet to non-custodial swap, bridge, and limit-order integrations.
-- **Automated RevShare:** 50% of the 4% ARB INC token transfer tax is pushed automatically on-chain every 24 hours to qualified holders (>= 2,500,000 ARB), while 50% is allocated to protocol operations. No manual claiming or server hot-wallet signers are used.
-- **Monitoring:** [scripts](scripts/README.md) contain operational tooling; [API documentation](docs/API.md) describes the companion endpoints.
+- **Automated RevShare:** 50% of the 4% ARB INC token transfer tax is pushed automatically on-chain in native BNB every RevShare epoch (~3.5 days / 5,003-minute batches) to qualified holders (>= 2,500,000 ARB), while 50% (25/25) is allocated to protocol development and operations. No manual claiming, off-chain points, or server hot-wallet signers are used.
+- **Live telemetry:** the dashboard reads on-chain reserves, DexScreener liquidity/volume (`/api/apr`), and live RevShare epoch status (`/api/revshare/epoch`) directly, without any off-chain database or leaderboard; see [API documentation](docs/API.md) for endpoint details.
 
 ## Fees and deployment notes
 
