@@ -639,9 +639,11 @@ export default function BetaSwapClient() {
     const load = async () => {
       setLoadingBalances(true);
       try {
-        const provider = new ethers.providers.Web3Provider(
-          wallet.provider,
-          "any",
+        // Always read BSC balances via dedicated BSC RPC so multichain mobile wallets
+        // (e.g. MetaMask on Ethereum/WalletConnect) still show accurate BNB & BEP-20 balances.
+        const provider = new ethers.providers.JsonRpcProvider(
+          "https://bsc-rpc.publicnode.com",
+          56,
         );
         const tokens = [tokenIn, tokenOut].filter(
           (token, index, list) =>
@@ -651,21 +653,20 @@ export default function BetaSwapClient() {
             ) === index,
         );
         const entries = await Promise.all(
-          tokens.map(
-            async (token) =>
-              [
-                token.address.toLowerCase(),
-                isNativeAddress(token.address)
-                  ? (await provider.getBalance(walletAddress)).toString()
-                  : (
-                      await new ethers.Contract(
-                        token.address,
-                        ERC20_ABI,
-                        provider,
-                      ).balanceOf(walletAddress)
-                    ).toString(),
-              ] as const,
-          ),
+          tokens.map(async (token) => {
+            try {
+              const raw = isNativeAddress(token.address)
+                ? await provider.getBalance(walletAddress)
+                : await new ethers.Contract(
+                    token.address,
+                    ERC20_ABI,
+                    provider,
+                  ).balanceOf(walletAddress);
+              return [token.address.toLowerCase(), raw.toString()] as const;
+            } catch {
+              return [token.address.toLowerCase(), "0"] as const;
+            }
+          }),
         );
         if (!cancelled) setBalances(Object.fromEntries(entries));
       } catch {
@@ -689,9 +690,9 @@ export default function BetaSwapClient() {
     const check = async () => {
       try {
         setCheckingApproval(true);
-        const provider = new ethers.providers.Web3Provider(
-          wallet.provider,
-          "any",
+        const provider = new ethers.providers.JsonRpcProvider(
+          "https://bsc-rpc.publicnode.com",
+          56,
         );
         const allowance = await new ethers.Contract(
           tokenIn.address,
@@ -805,11 +806,11 @@ export default function BetaSwapClient() {
   };
   const addCustomToken = async () => {
     try {
-      if (!wallet || !ethers.utils.isAddress(customAddress))
+      if (!ethers.utils.isAddress(customAddress))
         throw new Error("Inserisci un contract address valido");
-      const provider = new ethers.providers.Web3Provider(
-        wallet.provider,
-        "any",
+      const provider = new ethers.providers.JsonRpcProvider(
+        "https://bsc-rpc.publicnode.com",
+        56,
       );
       const contract = new ethers.Contract(customAddress, ERC20_ABI, provider);
       const [symbol, name, decimals] = await Promise.all([
@@ -858,6 +859,45 @@ export default function BetaSwapClient() {
     setRewardMessage("");
     setRewardMessage("");
     try {
+      // Ensure wallet is on BNB Smart Chain (0x38) before signing (critical for multichain MetaMask mobile)
+      try {
+        const currentChainId = await wallet.provider.request({
+          method: "eth_chainId",
+        });
+        if (String(currentChainId || "").toLowerCase() !== "0x38") {
+          try {
+            await wallet.provider.request({
+              method: "wallet_switchEthereumChain",
+              params: [{ chainId: "0x38" }],
+            });
+          } catch (switchErr: any) {
+            if (switchErr?.code === 4902) {
+              await wallet.provider.request({
+                method: "wallet_addEthereumChain",
+                params: [
+                  {
+                    chainId: "0x38",
+                    chainName: "BNB Smart Chain",
+                    nativeCurrency: {
+                      name: "BNB",
+                      symbol: "BNB",
+                      decimals: 18,
+                    },
+                    rpcUrls: ["https://bsc-rpc.publicnode.com"],
+                    blockExplorerUrls: ["https://bscscan.com"],
+                  },
+                ],
+              });
+            } else {
+              throw new Error(
+                "Passa a BNB Smart Chain (BSC) nel wallet per completare lo swap.",
+              );
+            }
+          }
+        }
+      } catch (chainErr) {
+        if (chainErr instanceof Error) throw chainErr;
+      }
       const provider = new ethers.providers.Web3Provider(
         wallet.provider,
         "any",
