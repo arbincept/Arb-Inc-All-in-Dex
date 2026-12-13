@@ -60,6 +60,54 @@ const Shell = styled.div`
   max-width: 1120px;
   margin: 0 auto;
 `;
+const ChartPanel = styled.section`
+  margin-top: 22px;
+  border: 1px solid rgba(117, 214, 206, 0.16);
+  border-radius: 22px;
+  background: rgba(11, 24, 30, 0.92);
+  overflow: hidden;
+`;
+const ChartHeader = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(117, 214, 206, 0.12);
+`;
+const ChartTitleGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+`;
+const ChartControls = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+`;
+const ChartTab = styled.button<{ $active?: boolean }>`
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid ${(p) => (p.$active ? "#48d6cb" : "rgba(117, 214, 206, 0.2)")};
+  background: ${(p) => (p.$active ? "rgba(72, 214, 203, 0.16)" : "rgba(255, 255, 255, 0.03)")};
+  color: ${(p) => (p.$active ? "#effcf9" : "#9dbab8")};
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+`;
+const ChartFrame = styled.iframe`
+  display: block;
+  width: 100%;
+  height: 460px;
+  border: 0;
+  background: #071014;
+  @media (max-width: 640px) {
+    height: 380px;
+  }
+`;
 const Intro = styled.div`
   display: flex;
   justify-content: space-between;
@@ -441,6 +489,8 @@ export default function BetaSwapClient() {
   const [search, setSearch] = useState("");
   const [customAddress, setCustomAddress] = useState("");
   const [copied, setCopied] = useState(false);
+  const [chartCopied, setChartCopied] = useState(false);
+  const [chartSource, setChartSource] = useState<"gmgn" | "dexscreener">("gmgn");
   const walletAddress = wallet?.accounts?.[0]?.address || "";
   const taxInfo =
     getTaxTokenInfo(tokenIn.address) || getTaxTokenInfo(tokenOut.address);
@@ -449,6 +499,29 @@ export default function BetaSwapClient() {
     : slippage;
   const sameToken =
     tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase();
+  const chartToken = isNativeAddress(tokenOut.address) ? tokenIn : tokenOut;
+  const chartAddress = isNativeAddress(chartToken.address)
+    ? "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+    : chartToken.address;
+  const isPresetChartToken = DEFAULT_SWAP_TOKENS.some(
+    (t) => t.address.toLowerCase() === chartToken.address.toLowerCase(),
+  );
+  useEffect(() => {
+    setChartSource(isPresetChartToken ? "dexscreener" : "gmgn");
+  }, [chartAddress, isPresetChartToken]);
+  const chartEmbedUrl =
+    chartSource === "gmgn"
+      ? `https://www.gmgn.cc/kline/bsc/${chartAddress}?theme=dark`
+      : `https://dexscreener.com/bsc/${chartAddress}?embed=1&theme=dark&trades=0&info=0`;
+  const copyChartAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(chartAddress);
+      setChartCopied(true);
+      window.setTimeout(() => setChartCopied(false), 1800);
+    } catch {
+      setError("Impossibile copiare l'indirizzo del token");
+    }
+  };
   const persistTokensToUrl = (nextIn: SwapToken, nextOut: SwapToken) => {
     if (typeof window === "undefined") return;
     const nextParams = new URLSearchParams(window.location.search);
@@ -1117,6 +1190,54 @@ export default function BetaSwapClient() {
               </Panel>
             </div>
           </Layout>
+          <ChartPanel aria-label="Live token chart">
+            <ChartHeader>
+              <ChartTitleGroup>
+                <TokenIcon
+                  src={chartToken.logoUrl}
+                  alt={chartToken.symbol}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = makeTokenAvatar(chartToken.symbol);
+                  }}
+                />
+                <div>
+                  <strong style={{ display: "block", fontSize: 15, color: "#effcf9" }}>
+                    {chartToken.symbol} Live Chart
+                  </strong>
+                  <span style={{ fontSize: 12, color: "#8fb0ae", fontFamily: "monospace" }}>
+                    {shortAddress(chartAddress)} · BNB Smart Chain
+                  </span>
+                </div>
+              </ChartTitleGroup>
+              <ChartControls>
+                <ChartTab
+                  type="button"
+                  $active={chartSource === "gmgn"}
+                  onClick={() => setChartSource("gmgn")}
+                >
+                  Bonding Curve (GMGN)
+                </ChartTab>
+                <ChartTab
+                  type="button"
+                  $active={chartSource === "dexscreener"}
+                  onClick={() => setChartSource("dexscreener")}
+                >
+                  DEX (DexScreener)
+                </ChartTab>
+                <ChartTab type="button" onClick={copyChartAddress}>
+                  {chartCopied ? "✓ Copied" : "Copy CA"}
+                </ChartTab>
+              </ChartControls>
+            </ChartHeader>
+            <ChartFrame
+              key={`${chartSource}-${chartAddress}`}
+              src={chartEmbedUrl}
+              title={`${chartToken.symbol} live price chart`}
+              loading="lazy"
+              allow="clipboard-write"
+            />
+          </ChartPanel>
         </Shell>
         <Footer />
       </Page>
