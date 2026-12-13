@@ -449,60 +449,105 @@ export default function BetaSwapClient() {
     : slippage;
   const sameToken =
     tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase();
+  const persistTokensToUrl = (nextIn: SwapToken, nextOut: SwapToken) => {
+    if (typeof window === "undefined") return;
+    const nextParams = new URLSearchParams(window.location.search);
+    nextParams.set("tokenIn", nextIn.address);
+    nextParams.set("tokenOut", nextOut.address);
+    if (nextIn.symbol) nextParams.set("symbolIn", nextIn.symbol);
+    else nextParams.delete("symbolIn");
+    if (nextOut.symbol) nextParams.set("symbol", nextOut.symbol);
+    else nextParams.delete("symbol");
+    if (nextIn.logoUrl && isSafeImageUrl(nextIn.logoUrl)) nextParams.set("logoIn", nextIn.logoUrl);
+    else nextParams.delete("logoIn");
+    if (nextOut.logoUrl && isSafeImageUrl(nextOut.logoUrl)) nextParams.set("logo", nextOut.logoUrl);
+    else nextParams.delete("logo");
+    const nextUrl = `${window.location.pathname}?${nextParams.toString()}`;
+    window.history.replaceState(null, "", nextUrl);
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    let cancelled = false;
+    const rpcProvider = new ethers.providers.JsonRpcProvider(
+      "https://bsc-dataseed.binance.org/",
+    );
+
+    const loadSideFromParam = (
+      rawAddr: string,
+      hintSymRaw: string,
+      hintLogoRaw: string,
+      setter: (token: SwapToken) => void,
+    ) => {
+      if (!rawAddr) return;
+      const preset = DEFAULT_SWAP_TOKENS.find(
+        (t) => t.address.toLowerCase() === rawAddr.toLowerCase(),
+      );
+      if (preset) {
+        setter(preset);
+        return;
+      }
+      if (!ethers.utils.isAddress(rawAddr)) return;
+
+      const checksummed = ethers.utils.getAddress(rawAddr);
+      const hintSymbol = hintSymRaw.trim().slice(0, 24);
+      const hintLogo = hintLogoRaw.trim();
+      const initialSymbol = hintSymbol || shortAddress(checksummed);
+      const initialLogo = isSafeImageUrl(hintLogo)
+        ? hintLogo
+        : makeTokenAvatar(initialSymbol);
+
+      setter({
+        address: checksummed,
+        symbol: initialSymbol,
+        name: initialSymbol,
+        decimals: 18,
+        logoUrl: initialLogo,
+      });
+
+      const contract = new ethers.Contract(checksummed, ERC20_ABI, rpcProvider);
+      Promise.all([
+        contract.symbol().catch(() => initialSymbol),
+        contract.name().catch(() => initialSymbol),
+        contract.decimals().catch(() => 18),
+        resolveTokenLogo(checksummed, initialSymbol, hintLogo),
+      ])
+        .then(([symbol, name, decimals, resolvedLogo]) => {
+          if (cancelled) return;
+          const finalSymbol = String(symbol || initialSymbol);
+          setter({
+            address: checksummed,
+            symbol: finalSymbol,
+            name: String(name || finalSymbol),
+            decimals: Number(decimals) || 18,
+            logoUrl: isSafeImageUrl(resolvedLogo)
+              ? resolvedLogo
+              : makeTokenAvatar(finalSymbol),
+          });
+        })
+        .catch(() => {});
+    };
+
+    const rawIn = params.get("tokenIn") || params.get("inputCurrency") || "";
     const rawOut =
       params.get("tokenOut") ||
       params.get("outputCurrency") ||
       params.get("token") ||
       "";
-    if (!rawOut || !ethers.utils.isAddress(rawOut)) return;
 
-    const checksummed = ethers.utils.getAddress(rawOut);
-    const preset = DEFAULT_SWAP_TOKENS.find(
-      (t) => t.address.toLowerCase() === checksummed.toLowerCase(),
+    loadSideFromParam(
+      rawIn,
+      params.get("symbolIn") || "",
+      params.get("logoIn") || "",
+      setTokenIn,
     );
-    if (preset) {
-      setTokenOut(preset);
-      return;
-    }
-
-    const hintSymbol = (params.get("symbol") || "").trim().slice(0, 24);
-    const hintLogo = (params.get("logo") || "").trim();
-    const initialSymbol = hintSymbol || shortAddress(checksummed);
-    const initialLogo = isSafeImageUrl(hintLogo) ? hintLogo : makeTokenAvatar(initialSymbol);
-    setTokenOut({
-      address: checksummed,
-      symbol: initialSymbol,
-      name: initialSymbol,
-      decimals: 18,
-      logoUrl: initialLogo,
-    });
-
-    let cancelled = false;
-    const rpcProvider = new ethers.providers.JsonRpcProvider(
-      "https://bsc-dataseed.binance.org/",
+    loadSideFromParam(
+      rawOut,
+      params.get("symbol") || "",
+      params.get("logo") || "",
+      setTokenOut,
     );
-    const contract = new ethers.Contract(checksummed, ERC20_ABI, rpcProvider);
-    Promise.all([
-      contract.symbol().catch(() => initialSymbol),
-      contract.name().catch(() => initialSymbol),
-      contract.decimals().catch(() => 18),
-      resolveTokenLogo(checksummed, initialSymbol, hintLogo),
-    ])
-      .then(([symbol, name, decimals, resolvedLogo]) => {
-        if (cancelled) return;
-        const finalSymbol = String(symbol || initialSymbol);
-        setTokenOut({
-          address: checksummed,
-          symbol: finalSymbol,
-          name: String(name || finalSymbol),
-          decimals: Number(decimals) || 18,
-          logoUrl: isSafeImageUrl(resolvedLogo) ? resolvedLogo : makeTokenAvatar(finalSymbol),
-        });
-      })
-      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -667,8 +712,13 @@ export default function BetaSwapClient() {
     }
   };
   const chooseToken = (side: "in" | "out", token: SwapToken) => {
-    if (side === "in") setTokenIn(token);
-    else setTokenOut(token);
+    if (side === "in") {
+      setTokenIn(token);
+      persistTokensToUrl(token, tokenOut);
+    } else {
+      setTokenOut(token);
+      persistTokensToUrl(tokenIn, token);
+    }
     setAmountIn("");
     setQuote(null);
     setPicker(null);
@@ -708,6 +758,7 @@ export default function BetaSwapClient() {
     const previous = tokenIn;
     setTokenIn(tokenOut);
     setTokenOut(previous);
+    persistTokensToUrl(tokenOut, previous);
     setAmountIn("");
     setQuote(null);
   };
@@ -784,6 +835,7 @@ export default function BetaSwapClient() {
         );
       }
       setRewardMessage("100 points added for this completed swap.");
+      persistTokensToUrl(tokenIn, tokenOut);
       window.setTimeout(() => window.location.reload(), 1500);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Swap failed");
