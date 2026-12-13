@@ -398,6 +398,29 @@ const formatLivePrice = (
 const shortAddress = (address: string) =>
   `${address.slice(0, 6)}...${address.slice(-4)}`;
 
+const makeTokenAvatar = (label: string) => {
+  const clean = (label || "TK").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 3) || "TK";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1d9792"/><stop offset="100%" stop-color="#0f2933"/></linearGradient></defs><rect width="64" height="64" rx="32" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#effcf9" font-family="system-ui,sans-serif" font-size="${clean.length > 2 ? 18 : 22}" font-weight="800">${clean}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+};
+
+const isSafeImageUrl = (url: string) => /^https:\/\//i.test(url.trim());
+
+const resolveTokenLogo = async (checksummed: string, symbol: string, hintLogo?: string): Promise<string> => {
+  if (hintLogo && isSafeImageUrl(hintLogo)) return hintLogo.trim();
+  try {
+    const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${checksummed}`);
+    if (res.ok) {
+      const data = await res.json();
+      const pairWithLogo = (data?.pairs || []).find((p: any) => p?.info?.imageUrl && isSafeImageUrl(p.info.imageUrl));
+      if (pairWithLogo?.info?.imageUrl) return pairWithLogo.info.imageUrl;
+    }
+  } catch {
+    // ignore DexScreener lookup errors
+  }
+  return makeTokenAvatar(symbol);
+};
+
 export default function BetaSwapClient() {
   const [{ wallet, connecting }, connect, disconnect] = useConnectWallet();
   const [tokenIn, setTokenIn] = useState<SwapToken>(DEFAULT_SWAP_TOKENS[0]);
@@ -446,12 +469,15 @@ export default function BetaSwapClient() {
     }
 
     const hintSymbol = (params.get("symbol") || "").trim().slice(0, 24);
+    const hintLogo = (params.get("logo") || "").trim();
+    const initialSymbol = hintSymbol || shortAddress(checksummed);
+    const initialLogo = isSafeImageUrl(hintLogo) ? hintLogo : makeTokenAvatar(initialSymbol);
     setTokenOut({
       address: checksummed,
-      symbol: hintSymbol || shortAddress(checksummed),
-      name: hintSymbol || shortAddress(checksummed),
+      symbol: initialSymbol,
+      name: initialSymbol,
       decimals: 18,
-      logoUrl: "/logo.jpg",
+      logoUrl: initialLogo,
     });
 
     let cancelled = false;
@@ -460,18 +486,20 @@ export default function BetaSwapClient() {
     );
     const contract = new ethers.Contract(checksummed, ERC20_ABI, rpcProvider);
     Promise.all([
-      contract.symbol().catch(() => hintSymbol || shortAddress(checksummed)),
-      contract.name().catch(() => hintSymbol || shortAddress(checksummed)),
+      contract.symbol().catch(() => initialSymbol),
+      contract.name().catch(() => initialSymbol),
       contract.decimals().catch(() => 18),
+      resolveTokenLogo(checksummed, initialSymbol, hintLogo),
     ])
-      .then(([symbol, name, decimals]) => {
+      .then(([symbol, name, decimals, resolvedLogo]) => {
         if (cancelled) return;
+        const finalSymbol = String(symbol || initialSymbol);
         setTokenOut({
           address: checksummed,
-          symbol: String(symbol || hintSymbol || shortAddress(checksummed)),
-          name: String(name || symbol || shortAddress(checksummed)),
+          symbol: finalSymbol,
+          name: String(name || finalSymbol),
           decimals: Number(decimals) || 18,
-          logoUrl: "/logo.jpg",
+          logoUrl: isSafeImageUrl(resolvedLogo) ? resolvedLogo : makeTokenAvatar(finalSymbol),
         });
       })
       .catch(() => {});
@@ -660,12 +688,14 @@ export default function BetaSwapClient() {
         contract.name(),
         contract.decimals(),
       ]);
+      const checksummedCustom = ethers.utils.getAddress(customAddress);
+      const customLogo = await resolveTokenLogo(checksummedCustom, String(symbol));
       chooseToken(picker || "in", {
-        address: customAddress,
+        address: checksummedCustom,
         symbol,
         name,
         decimals: Number(decimals),
-        logoUrl: "/logo.jpg",
+        logoUrl: customLogo,
       });
       setCustomAddress("");
     } catch (caught) {
@@ -875,7 +905,7 @@ export default function BetaSwapClient() {
                 <div>
                   <RowLabel>Asset</RowLabel>
                   <TokenButton type="button" onClick={() => setPicker("out")}>
-                    <TokenIcon src={tokenOut.logoUrl} alt="" />
+                    <TokenIcon src={tokenOut.logoUrl} alt={tokenOut.symbol} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = makeTokenAvatar(tokenOut.symbol); }} />
                     {tokenOut.symbol}
                     <ChevronDown size={16} />
                   </TokenButton>
