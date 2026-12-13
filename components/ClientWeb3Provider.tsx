@@ -14,8 +14,8 @@ const injected = injectedModule();
 const walletConnect = walletConnectModule({
 	projectId:
 		process.env.NEXT_PUBLIC_WC_PROJECT_ID || "b03ed6d8451c1e05022897815db0ad0b",
-	requiredChains: [],
-	optionalChains: [56, 1, 137, 42161, 8453, 10],
+	requiredChains: [56],
+	optionalChains: [1, 137, 42161, 8453, 10],
 	dappUrl: process.env.NEXT_PUBLIC_DAPP_URL || "https://arbitrage-inc.exchange",
 	qrModalOptions: {
 		themeMode: "dark",
