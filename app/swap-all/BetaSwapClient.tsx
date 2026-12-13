@@ -713,7 +713,9 @@ export default function BetaSwapClient() {
   useEffect(() => {
     setQuote(null);
     setError("");
-    if (!walletAddress || !amountIn || sameToken) return;
+    if (!amountIn || Number(amountIn) <= 0 || sameToken) return;
+    const quoteWallet =
+      walletAddress || "0x000000000000000000000000000000000000dEaD";
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
@@ -725,8 +727,8 @@ export default function BetaSwapClient() {
           tokenIn: tokenIn.address,
           tokenOut: tokenOut.address,
           amountIn: rawAmount,
-          sender: walletAddress,
-          recipient: walletAddress,
+          sender: quoteWallet,
+          recipient: quoteWallet,
           slippageTolerance: String(effectiveSlippage),
           gasInclude: "true",
           feeAmount: String(FEE_BPS),
@@ -1182,14 +1184,15 @@ export default function BetaSwapClient() {
               <Primary
                 type="button"
                 disabled={
-                  !wallet ||
-                  !quote ||
-                  loadingQuote ||
-                  sending ||
-                  checkingApproval ||
-                  sameToken
+                  wallet
+                    ? !quote ||
+                      loadingQuote ||
+                      sending ||
+                      checkingApproval ||
+                      sameToken
+                    : connecting
                 }
-                onClick={sendSwap}
+                onClick={() => (!wallet ? void connect() : void sendSwap())}
               >
                 {sending ? (
                   <>
