@@ -330,6 +330,47 @@ const Percent = styled.button`
     color: #effcf9;
   }
 `;
+const MobileWalletBox = styled.div`
+  display: none;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(112, 225, 206, 0.05);
+  border: 1px solid rgba(143, 219, 207, 0.14);
+  @media (max-width: 820px) {
+    display: block;
+  }
+`;
+const MobileWalletTitle = styled.div`
+  font-size: 11px;
+  color: #88a4a0;
+  margin-bottom: 8px;
+  line-height: 1.4;
+`;
+const MobileWalletLinks = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+`;
+const MobileWalletLink = styled.a`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: 1px solid rgba(143, 219, 207, 0.2);
+  background: #102326;
+  color: #e7f7f3;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  &:hover {
+    border-color: #70e1ce;
+    background: #142f33;
+  }
+`;
 const ModalBackdrop = styled.div`
   position: fixed;
   inset: 0;
@@ -505,6 +546,18 @@ export default function BetaSwapClient() {
   const [customAddress, setCustomAddress] = useState("");
   const [copied, setCopied] = useState(false);
   const [chartCopied, setChartCopied] = useState(false);
+  const [currentUrl, setCurrentUrl] = useState(
+    "https://arbitrage-inc.exchange/swap-all",
+  );
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setCurrentUrl(window.location.href);
+    }
+  }, [tokenIn.address, tokenOut.address]);
+  const dappHostPath = currentUrl.replace(/^https?:\/\//, "");
+  const metamaskDeepLink = `https://metamask.app.link/dapp/${dappHostPath}`;
+  const trustDeepLink = `https://link.trustwallet.com/open_url?coin_id=20000714&url=${encodeURIComponent(currentUrl)}`;
+  const phantomDeepLink = `https://phantom.app/ul/browse/${encodeURIComponent(currentUrl)}?ref=${encodeURIComponent("https://arbitrage-inc.exchange")}`;
   const walletAddress = wallet?.accounts?.[0]?.address || "";
   const taxInfo =
     getTaxTokenInfo(tokenIn.address) || getTaxTokenInfo(tokenOut.address);
@@ -1261,6 +1314,24 @@ export default function BetaSwapClient() {
                   "Enter an amount"
                 )}
               </Primary>
+              {!wallet ? (
+                <MobileWalletBox>
+                  <MobileWalletTitle>
+                    Mobile: open directly inside your wallet browser for instant BSC signing
+                  </MobileWalletTitle>
+                  <MobileWalletLinks>
+                    <MobileWalletLink href={metamaskDeepLink} rel="noopener noreferrer">
+                      🦊 MetaMask
+                    </MobileWalletLink>
+                    <MobileWalletLink href={trustDeepLink} rel="noopener noreferrer">
+                      🛡️ Trust
+                    </MobileWalletLink>
+                    <MobileWalletLink href={phantomDeepLink} rel="noopener noreferrer">
+                      👻 Phantom
+                    </MobileWalletLink>
+                  </MobileWalletLinks>
+                </MobileWalletBox>
+              ) : null}
               {txHash && (
                 <Notice>
                   Swap confirmed.{" "}
