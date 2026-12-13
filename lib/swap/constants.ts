@@ -88,7 +88,7 @@ export const TAX_TOKENS: Record<string, { taxBps: number; label: string }> = {
 	},
 };
 
-export const DEFAULT_SLIPPAGE_BPS = 50; // 0.5%
+export const DEFAULT_SLIPPAGE_BPS = 800; // 8% default for taxed & Flap bonding-curve tokens (user-adjustable)
 export const TAX_TOKEN_MIN_SLIPPAGE_BPS = 800; // 8%
 export const MAX_SLIPPAGE_BPS = 2000; // Kyber API hard cap (20%)
 
