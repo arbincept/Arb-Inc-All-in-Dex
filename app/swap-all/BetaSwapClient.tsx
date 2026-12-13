@@ -57,11 +57,25 @@ const Page = styled.main`
   }
 `;
 const Shell = styled.div`
-  max-width: 1120px;
+  max-width: 1320px;
   margin: 0 auto;
 `;
+const ChartColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+`;
+const InfoRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
+`;
 const ChartPanel = styled.section`
-  margin-top: 22px;
+  margin-top: 0;
   border: 1px solid rgba(117, 214, 206, 0.16);
   border-radius: 22px;
   background: rgba(11, 24, 30, 0.92);
@@ -101,7 +115,7 @@ const ChartTab = styled.button<{ $active?: boolean }>`
 const ChartFrame = styled.iframe`
   display: block;
   width: 100%;
-  height: 460px;
+  height: 520px;
   border: 0;
   background: #071014;
   @media (max-width: 640px) {
@@ -142,10 +156,10 @@ const Lead = styled.p`
 `;
 const Layout = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 440px);
+  gap: 20px;
   align-items: start;
-  @media (max-width: 820px) {
+  @media (max-width: 1120px) {
     grid-template-columns: 1fr;
   }
 `;
@@ -965,6 +979,151 @@ export default function BetaSwapClient() {
             </div>
           </Intro>
           <Layout>
+            <ChartColumn>
+          <ChartPanel aria-label="Live token chart">
+            <ChartHeader>
+              <ChartTitleGroup>
+                <TokenIcon
+                  src={chartToken.logoUrl}
+                  alt={chartToken.symbol}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = makeTokenAvatar(chartToken.symbol);
+                  }}
+                />
+                <div>
+                  <strong style={{ display: "block", fontSize: 15, color: "#effcf9" }}>
+                    {chartToken.symbol} Live Chart
+                  </strong>
+                  <span style={{ fontSize: 12, color: "#8fb0ae", fontFamily: "monospace" }}>
+                    {shortAddress(chartAddress)} · BNB Smart Chain
+                  </span>
+                </div>
+              </ChartTitleGroup>
+              <ChartControls>
+                <ChartTab
+                  type="button"
+                  $active={chartSource === "gmgn"}
+                  onClick={() => setChartSource("gmgn")}
+                >
+                  Bonding Curve (GMGN)
+                </ChartTab>
+                <ChartTab
+                  type="button"
+                  $active={chartSource === "dexscreener"}
+                  onClick={() => setChartSource("dexscreener")}
+                >
+                  DEX (DexScreener)
+                </ChartTab>
+                <ChartTab type="button" onClick={copyChartAddress}>
+                  {chartCopied ? "✓ Copied" : "Copy CA"}
+                </ChartTab>
+              </ChartControls>
+            </ChartHeader>
+            <ChartFrame
+              key={`${chartSource}-${chartAddress}`}
+              src={chartEmbedUrl}
+              title={`${chartToken.symbol} live price chart`}
+              loading="lazy"
+              allow="clipboard-write"
+            />
+          </ChartPanel>
+              <InfoRow>
+              <Panel>
+                <Eyebrow>
+                  <Settings2 size={13} style={{ verticalAlign: "-2px" }} />{" "}
+                  Trade settings
+                </Eyebrow>
+                <RowLabel>Maximum slippage</RowLabel>
+                <Slippage
+                  value={String(slippage)}
+                  onChange={(event) =>
+                    setSlippage(
+                      Math.min(MAX_SLIPPAGE_BPS, Number(event.target.value)),
+                    )
+                  }
+                >
+                  <option value="50">0.5%</option>
+                  <option value="100">1%</option>
+                  <option value="300">3%</option>
+                  <option value="800">8%</option>
+                  <option value="1200">12%</option>
+                </Slippage>
+                <Notice>
+                  ARB INC quotes automatically use an 8% minimum. Other tokens
+                  use the selected setting.
+                </Notice>
+                <Meta>
+                  <MetaLine>
+                    <span>Live {tokenIn.symbol} price</span>
+                    <span>{inputPrice}</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Live {tokenOut.symbol} price</span>
+                    <span>{outputPrice}</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Quoted input value</span>
+                    <span>{inputUsd}</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Quoted output value</span>
+                    <span>{outputUsd}</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Estimated receive</span>
+                    <span>
+                      {quote?.amountOut
+                        ? `${amountOut} ${tokenOut.symbol}`
+                        : "-"}
+                    </span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Platform fee</span>
+                    <span>{FEE_BPS / 100}%</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Network</span>
+                    <span>BNB Smart Chain</span>
+                  </MetaLine>
+                  <MetaLine>
+                    <span>Router</span>
+                    <span>
+                      {quote?.routerAddress
+                        ? shortAddress(quote.routerAddress)
+                        : "KyberSwap"}
+                    </span>
+                  </MetaLine>
+                </Meta>
+                <Notice>
+                  Exact-input quote. Only the selected token is approved and the
+                  transaction is sent directly to KyberSwap.
+                </Notice>
+              </Panel>
+              <Panel>
+                <Eyebrow>Token safety</Eyebrow>
+                <p
+                  style={{
+                    color: "#a9bfbd",
+                    fontSize: 13,
+                    lineHeight: 1.6,
+                    margin: "10px 0 0",
+                  }}
+                >
+                  ARB INC uses verified 9-decimal metadata. Native BNB uses
+                  Kyber's native-token address and transaction value.
+                </p>
+                <Secondary
+                  type="button"
+                  style={{ marginTop: 15 }}
+                  onClick={copyAddress}
+                >
+                  {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
+                  {copied ? "Copied" : "Copy ARB INC address"}
+                </Secondary>
+              </Panel>
+              </InfoRow>
+            </ChartColumn>
             <SwapCard>
               <TokenRow>
                 <div>
@@ -1094,150 +1253,7 @@ export default function BetaSwapClient() {
                 guaranteed monetary value.
               </Notice>
             </SwapCard>
-            <div>
-              <Panel>
-                <Eyebrow>
-                  <Settings2 size={13} style={{ verticalAlign: "-2px" }} />{" "}
-                  Trade settings
-                </Eyebrow>
-                <RowLabel>Maximum slippage</RowLabel>
-                <Slippage
-                  value={String(slippage)}
-                  onChange={(event) =>
-                    setSlippage(
-                      Math.min(MAX_SLIPPAGE_BPS, Number(event.target.value)),
-                    )
-                  }
-                >
-                  <option value="50">0.5%</option>
-                  <option value="100">1%</option>
-                  <option value="300">3%</option>
-                  <option value="800">8%</option>
-                  <option value="1200">12%</option>
-                </Slippage>
-                <Notice>
-                  ARB INC quotes automatically use an 8% minimum. Other tokens
-                  use the selected setting.
-                </Notice>
-                <Meta>
-                  <MetaLine>
-                    <span>Live {tokenIn.symbol} price</span>
-                    <span>{inputPrice}</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Live {tokenOut.symbol} price</span>
-                    <span>{outputPrice}</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Quoted input value</span>
-                    <span>{inputUsd}</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Quoted output value</span>
-                    <span>{outputUsd}</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Estimated receive</span>
-                    <span>
-                      {quote?.amountOut
-                        ? `${amountOut} ${tokenOut.symbol}`
-                        : "-"}
-                    </span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Platform fee</span>
-                    <span>{FEE_BPS / 100}%</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Network</span>
-                    <span>BNB Smart Chain</span>
-                  </MetaLine>
-                  <MetaLine>
-                    <span>Router</span>
-                    <span>
-                      {quote?.routerAddress
-                        ? shortAddress(quote.routerAddress)
-                        : "KyberSwap"}
-                    </span>
-                  </MetaLine>
-                </Meta>
-                <Notice>
-                  Exact-input quote. Only the selected token is approved and the
-                  transaction is sent directly to KyberSwap.
-                </Notice>
-              </Panel>
-              <Panel style={{ marginTop: 18 }}>
-                <Eyebrow>Token safety</Eyebrow>
-                <p
-                  style={{
-                    color: "#a9bfbd",
-                    fontSize: 13,
-                    lineHeight: 1.6,
-                    margin: "10px 0 0",
-                  }}
-                >
-                  ARB INC uses verified 9-decimal metadata. Native BNB uses
-                  Kyber's native-token address and transaction value.
-                </p>
-                <Secondary
-                  type="button"
-                  style={{ marginTop: 15 }}
-                  onClick={copyAddress}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                  {copied ? "Copied" : "Copy ARB INC address"}
-                </Secondary>
-              </Panel>
-            </div>
           </Layout>
-          <ChartPanel aria-label="Live token chart">
-            <ChartHeader>
-              <ChartTitleGroup>
-                <TokenIcon
-                  src={chartToken.logoUrl}
-                  alt={chartToken.symbol}
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = makeTokenAvatar(chartToken.symbol);
-                  }}
-                />
-                <div>
-                  <strong style={{ display: "block", fontSize: 15, color: "#effcf9" }}>
-                    {chartToken.symbol} Live Chart
-                  </strong>
-                  <span style={{ fontSize: 12, color: "#8fb0ae", fontFamily: "monospace" }}>
-                    {shortAddress(chartAddress)} · BNB Smart Chain
-                  </span>
-                </div>
-              </ChartTitleGroup>
-              <ChartControls>
-                <ChartTab
-                  type="button"
-                  $active={chartSource === "gmgn"}
-                  onClick={() => setChartSource("gmgn")}
-                >
-                  Bonding Curve (GMGN)
-                </ChartTab>
-                <ChartTab
-                  type="button"
-                  $active={chartSource === "dexscreener"}
-                  onClick={() => setChartSource("dexscreener")}
-                >
-                  DEX (DexScreener)
-                </ChartTab>
-                <ChartTab type="button" onClick={copyChartAddress}>
-                  {chartCopied ? "✓ Copied" : "Copy CA"}
-                </ChartTab>
-              </ChartControls>
-            </ChartHeader>
-            <ChartFrame
-              key={`${chartSource}-${chartAddress}`}
-              src={chartEmbedUrl}
-              title={`${chartToken.symbol} live price chart`}
-              loading="lazy"
-              allow="clipboard-write"
-            />
-          </ChartPanel>
         </Shell>
         <Footer />
       </Page>
