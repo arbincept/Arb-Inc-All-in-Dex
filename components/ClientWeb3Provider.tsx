@@ -22,6 +22,7 @@ const walletConnect = walletConnectModule({
 		explorerRecommendedWalletIds: [
 			"c57ca95b47569778a828d19178114f4db188b89b763c899ba0be274e97267d96", // MetaMask
 			"4622a2b2d6af1c9844944291e5e7351a6aa24cd7b23099efac1b2fd875da31a0", // Trust Wallet
+			"a797aa35c0fadbfc1a53e7f675162ed5226968b44a19ee3d24385c64d1d3c393", // Phantom
 			"8a0ee50d1f22f6651afcae7eb4253e52a3310b90af5daef78a8c4929a9bb99d4", // Binance Web3 Wallet
 			"971e689d0a5be527bac79629b4ee9b925e82208e5168b733496a09c0faed0709", // OKX Wallet
 		],
@@ -48,6 +49,7 @@ const appMetadata = {
 	recommendedInjectedWallets: [
 		{ name: "MetaMask", url: "https://metamask.io" },
 		{ name: "Trust Wallet", url: "https://trustwallet.com" },
+		{ name: "Phantom", url: "https://phantom.app" },
 	],
 };
 
@@ -63,12 +65,27 @@ const web3Onboard = init({
 	theme: "dark",
 });
 
-function hasActiveWalletConnectSession(): boolean {
+function hasWalletConnectSessionOrPairing(): boolean {
 	try {
-		const raw = window.localStorage.getItem("wc@2:client:0.3//session");
-		if (!raw) return false;
-		const sessions = JSON.parse(raw);
-		return Array.isArray(sessions) && sessions.length > 0;
+		const rawSession = window.localStorage.getItem("wc@2:client:0.3//session");
+		if (rawSession) {
+			const sessions = JSON.parse(rawSession);
+			if (Array.isArray(sessions) && sessions.length > 0) return true;
+		}
+		// If Android killed the PWA while MetaMask was opening, the session_settle message
+		// is still queued on the relay for the active pairing — wake WC to receive it.
+		const rawPairing = window.localStorage.getItem("wc@2:core:0.3//pairing");
+		if (rawPairing) {
+			const pairings = JSON.parse(rawPairing);
+			const nowSec = Math.floor(Date.now() / 1000);
+			if (
+				Array.isArray(pairings) &&
+				pairings.some((p: any) => p?.active && (!p?.expiry || p.expiry > nowSec))
+			) {
+				return true;
+			}
+		}
+		return false;
 	} catch {
 		return false;
 	}
@@ -113,14 +130,14 @@ export default function ClientWeb3Provider({
 			try {
 				const saved = window.localStorage.getItem(LAST_WALLET_KEY) || "";
 				if (preferWalletConnectOnly) {
-					if (hasActiveWalletConnectSession()) targetLabel = "WalletConnect";
+					if (hasWalletConnectSessionOrPairing()) targetLabel = "WalletConnect";
 				} else if (saved) {
-					if (saved === "WalletConnect" && !hasActiveWalletConnectSession()) {
+					if (saved === "WalletConnect" && !hasWalletConnectSessionOrPairing()) {
 						targetLabel = "";
 					} else {
 						targetLabel = saved;
 					}
-				} else if (hasActiveWalletConnectSession()) {
+				} else if (hasWalletConnectSessionOrPairing()) {
 					targetLabel = "WalletConnect";
 				}
 			} catch {
