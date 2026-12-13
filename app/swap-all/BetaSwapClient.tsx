@@ -1,6 +1,6 @@
 "use client";
 
-import { useConnectWallet } from "@web3-onboard/react";
+import { useConnectWallet, useSetChain } from "@web3-onboard/react";
 import { ethers } from "ethers";
 import {
   Check,
@@ -485,6 +485,7 @@ const resolveTokenLogo = async (checksummed: string, symbol: string, hintLogo?: 
 
 export default function BetaSwapClient() {
   const [{ wallet, connecting }, connect, disconnect] = useConnectWallet();
+  const [{ connectedChain }, setChain] = useSetChain();
   const [tokenIn, setTokenIn] = useState<SwapToken>(DEFAULT_SWAP_TOKENS[0]);
   const [tokenOut, setTokenOut] = useState<SwapToken>(DEFAULT_SWAP_TOKENS[1]);
   const [amountIn, setAmountIn] = useState("");
@@ -859,68 +860,55 @@ export default function BetaSwapClient() {
     setRewardMessage("");
     setRewardMessage("");
     try {
-      // Ensure wallet is on BNB Smart Chain (0x38) before signing (critical for multichain MetaMask mobile)
-      try {
-        const currentChainId = await wallet.provider.request({
-          method: "eth_chainId",
-        });
-        if (String(currentChainId || "").toLowerCase() !== "0x38") {
-          try {
-            await wallet.provider.request({
-              method: "wallet_switchEthereumChain",
-              params: [{ chainId: "0x38" }],
-            });
-          } catch (switchErr: any) {
-            if (switchErr?.code === 4902) {
-              await wallet.provider.request({
-                method: "wallet_addEthereumChain",
-                params: [
-                  {
-                    chainId: "0x38",
-                    chainName: "BNB Smart Chain",
-                    nativeCurrency: {
-                      name: "BNB",
-                      symbol: "BNB",
-                      decimals: 18,
-                    },
-                    rpcUrls: ["https://bsc-rpc.publicnode.com"],
-                    blockExplorerUrls: ["https://bscscan.com"],
-                  },
-                ],
-              });
-            } else {
-              throw new Error(
-                "Passa a BNB Smart Chain (BSC) nel wallet per completare lo swap.",
-              );
-            }
-          }
+      // Ensure wallet is on BNB Smart Chain (0x38) using web3-onboard native chain switcher
+      if (String(connectedChain?.id || "").toLowerCase() !== "0x38") {
+        const switched = await setChain({ chainId: "0x38" }).catch(() => false);
+        if (!switched) {
+          throw new Error(
+            "Passa a BNB Smart Chain (BSC) nel wallet per completare lo swap.",
+          );
         }
-      } catch (chainErr) {
-        if (chainErr instanceof Error) throw chainErr;
       }
-      const provider = new ethers.providers.Web3Provider(
-        wallet.provider,
-        "any",
+      const bscReadProvider = new ethers.providers.JsonRpcProvider(
+        "https://bsc-rpc.publicnode.com",
+        56,
       );
-      const signer = provider.getSigner();
       if (
         !ethers.utils.isAddress(quote.routerAddress) ||
         !/^0x[0-9a-fA-F]*$/.test(quote.data)
       )
         throw new Error("Invalid Kyber transaction data");
       if (!isNativeAddress(tokenIn.address)) {
-        const token = new ethers.Contract(tokenIn.address, ERC20_ABI, signer);
-        const allowance = await token.allowance(
+        const tokenRead = new ethers.Contract(
+          tokenIn.address,
+          ERC20_ABI,
+          bscReadProvider,
+        );
+        const allowance = await tokenRead.allowance(
           walletAddress,
           quote.routerAddress,
         );
         if (allowance.lt(quote.amountIn)) {
-          const approval = await token.approve(
+          const erc20Iface = new ethers.utils.Interface(ERC20_ABI);
+          const approveData = erc20Iface.encodeFunctionData("approve", [
             quote.routerAddress,
             quote.amountIn,
-          );
-          await approval.wait();
-          const refreshed = await token.allowance(
+          ]);
+          const approveTxHash = (await wallet.provider.request({
+            method: "eth_sendTransaction",
+            params: [
+              {
+                from: walletAddress,
+                to: tokenIn.address,
+                data: approveData,
+                value: "0x0",
+              },
+            ],
+          })) as string;
+          if (!approveTxHash)
+            throw new Error("Approval transaction was not submitted");
+          await bscReadProvider.waitForTransaction(approveTxHash, 1, 180000);
+          const refreshed = await tokenRead.allowance(
             walletAddress,
             quote.routerAddress,
           );
@@ -929,13 +917,33 @@ export default function BetaSwapClient() {
             throw new Error("Approval was not confirmed by the token contract");
         }
       }
-      const tx = await signer.sendTransaction({
+      const valueHex = ethers.BigNumber.from(
+        quote.transactionValue || "0",
+      ).toHexString();
+      const txParams: Record<string, string> = {
+        from: walletAddress,
         to: quote.routerAddress,
         data: quote.data,
-        value: quote.transactionValue || "0",
-      });
-      setTxHash(tx.hash);
-      await tx.wait();
+        value: valueHex,
+      };
+      try {
+        const estGas = await bscReadProvider.estimateGas({
+          from: walletAddress,
+          to: quote.routerAddress,
+          data: quote.data,
+          value: valueHex,
+        });
+        txParams.gas = estGas.mul(125).div(100).toHexString();
+      } catch {
+        // Let wallet estimate gas if RPC estimation reverts (e.g. high-tax / bonding curve)
+      }
+      const swapTxHash = (await wallet.provider.request({
+        method: "eth_sendTransaction",
+        params: [txParams],
+      })) as string;
+      if (!swapTxHash) throw new Error("Swap transaction was not submitted");
+      setTxHash(swapTxHash);
+      await bscReadProvider.waitForTransaction(swapTxHash, 1, 180000);
       const referrer = window.localStorage.getItem("arb_inc_referrer") || "";
       const rewardResponse = await fetch("/api/dex-reward", {
         method: "POST",
@@ -943,7 +951,7 @@ export default function BetaSwapClient() {
         body: JSON.stringify({
           userWallet: walletAddress,
           type: "swap",
-          txHash: tx.hash,
+          txHash: swapTxHash,
           referrerWallet: referrer,
         }),
       });
