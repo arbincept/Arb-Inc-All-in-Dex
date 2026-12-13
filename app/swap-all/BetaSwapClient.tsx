@@ -427,6 +427,60 @@ export default function BetaSwapClient() {
   const sameToken =
     tokenIn.address.toLowerCase() === tokenOut.address.toLowerCase();
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rawOut =
+      params.get("tokenOut") ||
+      params.get("outputCurrency") ||
+      params.get("token") ||
+      "";
+    if (!rawOut || !ethers.utils.isAddress(rawOut)) return;
+
+    const checksummed = ethers.utils.getAddress(rawOut);
+    const preset = DEFAULT_SWAP_TOKENS.find(
+      (t) => t.address.toLowerCase() === checksummed.toLowerCase(),
+    );
+    if (preset) {
+      setTokenOut(preset);
+      return;
+    }
+
+    const hintSymbol = (params.get("symbol") || "").trim().slice(0, 24);
+    setTokenOut({
+      address: checksummed,
+      symbol: hintSymbol || shortAddress(checksummed),
+      name: hintSymbol || shortAddress(checksummed),
+      decimals: 18,
+      logoUrl: "/logo.jpg",
+    });
+
+    let cancelled = false;
+    const rpcProvider = new ethers.providers.JsonRpcProvider(
+      "https://bsc-dataseed.binance.org/",
+    );
+    const contract = new ethers.Contract(checksummed, ERC20_ABI, rpcProvider);
+    Promise.all([
+      contract.symbol().catch(() => hintSymbol || shortAddress(checksummed)),
+      contract.name().catch(() => hintSymbol || shortAddress(checksummed)),
+      contract.decimals().catch(() => 18),
+    ])
+      .then(([symbol, name, decimals]) => {
+        if (cancelled) return;
+        setTokenOut({
+          address: checksummed,
+          symbol: String(symbol || hintSymbol || shortAddress(checksummed)),
+          name: String(name || symbol || shortAddress(checksummed)),
+          decimals: Number(decimals) || 18,
+          logoUrl: "/logo.jpg",
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
     if (!wallet || !walletAddress) {
       setBalances({});
       return;
