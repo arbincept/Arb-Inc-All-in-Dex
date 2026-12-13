@@ -504,7 +504,7 @@ export default function BetaSwapClient() {
   const [customAddress, setCustomAddress] = useState("");
   const [copied, setCopied] = useState(false);
   const [chartCopied, setChartCopied] = useState(false);
-  const [chartSource, setChartSource] = useState<"gmgn" | "dexscreener">("gmgn");
+  const [chartSource, setChartSource] = useState<"dexscreener" | "birdeye">("dexscreener");
   const walletAddress = wallet?.accounts?.[0]?.address || "";
   const taxInfo =
     getTaxTokenInfo(tokenIn.address) || getTaxTokenInfo(tokenOut.address);
@@ -517,15 +517,9 @@ export default function BetaSwapClient() {
   const chartAddress = isNativeAddress(chartToken.address)
     ? "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
     : chartToken.address;
-  const isPresetChartToken = DEFAULT_SWAP_TOKENS.some(
-    (t) => t.address.toLowerCase() === chartToken.address.toLowerCase(),
-  );
-  useEffect(() => {
-    setChartSource(isPresetChartToken ? "dexscreener" : "gmgn");
-  }, [chartAddress, isPresetChartToken]);
   const chartEmbedUrl =
-    chartSource === "gmgn"
-      ? `https://www.gmgn.cc/kline/bsc/${chartAddress}?theme=dark`
+    chartSource === "birdeye"
+      ? `https://birdeye.so/tv-widget/${chartAddress}?chain=bsc&viewMode=pair&chartInterval=15&chartType=CANDLE&chartLeftToolbar=show&theme=dark`
       : `https://dexscreener.com/bsc/${chartAddress}?embed=1&theme=dark&trades=0&info=0`;
   const copyChartAddress = async () => {
     try {
@@ -1003,17 +997,17 @@ export default function BetaSwapClient() {
               <ChartControls>
                 <ChartTab
                   type="button"
-                  $active={chartSource === "gmgn"}
-                  onClick={() => setChartSource("gmgn")}
-                >
-                  Bonding Curve (GMGN)
-                </ChartTab>
-                <ChartTab
-                  type="button"
                   $active={chartSource === "dexscreener"}
                   onClick={() => setChartSource("dexscreener")}
                 >
-                  DEX (DexScreener)
+                  DexScreener
+                </ChartTab>
+                <ChartTab
+                  type="button"
+                  $active={chartSource === "birdeye"}
+                  onClick={() => setChartSource("birdeye")}
+                >
+                  Birdeye TV
                 </ChartTab>
                 <ChartTab type="button" onClick={copyChartAddress}>
                   {chartCopied ? "✓ Copied" : "Copy CA"}
