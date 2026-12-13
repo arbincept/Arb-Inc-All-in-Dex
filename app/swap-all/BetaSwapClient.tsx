@@ -558,7 +558,7 @@ export default function BetaSwapClient() {
     const params = new URLSearchParams(window.location.search);
     let cancelled = false;
     const rpcProvider = new ethers.providers.JsonRpcProvider(
-      "https://bsc-dataseed.binance.org/",
+      "https://bsc-rpc.publicnode.com",
     );
 
     const loadSideFromParam = (
