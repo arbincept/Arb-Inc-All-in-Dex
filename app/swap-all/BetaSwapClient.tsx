@@ -516,7 +516,7 @@ export default function BetaSwapClient() {
   const chartAddress = isNativeAddress(chartToken.address)
     ? "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
     : chartToken.address;
-  const chartEmbedUrl = `https://birdeye.so/tv-widget/${chartAddress}?chain=bsc&viewMode=pair&chartInterval=15&chartType=CANDLE&chartLeftToolbar=show&theme=dark`;
+  const chartEmbedUrl = `https://embed.birdeye.so/tv-widget/${chartAddress}?chain=bsc&viewMode=pair&chartInterval=15&chartType=CANDLE&chartLeftToolbar=show&theme=dark`;
   const copyChartAddress = async () => {
     try {
       await navigator.clipboard.writeText(chartAddress);
