@@ -59,6 +59,7 @@ export const useProtocolData = (
 
 				const fetchRpcWithFallback = async (method: string, params: any[]) => {
 					const endpoints = [
+						"https://bsc-dataseed.bnbchain.org",
 						"https://binance.nodereal.io",
 						"https://bsc-rpc.publicnode.com",
 					];

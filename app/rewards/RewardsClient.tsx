@@ -62,8 +62,9 @@ export default function RewardsClient() {
 		setCheckResult(null);
 
 		const endpoints = [
-			"https://bsc-rpc.publicnode.com",
+			"https://bsc-dataseed.bnbchain.org",
 			"https://binance.nodereal.io",
+			"https://bsc-rpc.publicnode.com",
 		];
 
 		let foundBalance = 0;

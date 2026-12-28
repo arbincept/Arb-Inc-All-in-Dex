@@ -524,6 +524,55 @@ const resolveTokenLogo = async (checksummed: string, symbol: string, hintLogo?: 
   return makeTokenAvatar(symbol);
 };
 
+const BSC_READ_RPC = "https://bsc-dataseed.bnbchain.org";
+const BSC_FALLBACK_RPCS = [
+  "https://bsc-dataseed.bnbchain.org",
+  "https://bsc-dataseed1.binance.org",
+  "https://binance.nodereal.io",
+];
+
+async function waitForBscReceipt(
+  hash: string,
+  timeoutMs = 180_000,
+): Promise<{ status: number }> {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    for (const rpcUrl of BSC_FALLBACK_RPCS) {
+      try {
+        const res = await fetch(rpcUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(4500),
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "eth_getTransactionReceipt",
+            params: [hash],
+          }),
+        });
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json?.result && json.result.blockNumber) {
+          const status =
+            typeof json.result.status === "string"
+              ? parseInt(json.result.status, 16)
+              : Number(json.result.status ?? 1);
+          return { status };
+        }
+      } catch {
+        // Ignore transient RPC/rate-limit/403 errors and try next endpoint
+      }
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 2000));
+  }
+
+  throw new Error(
+    "Transaction submitted, but confirmation timed out. Check status on BscScan.",
+  );
+}
+
 export default function BetaSwapClient() {
   const [{ wallet, connecting }, connect, disconnect] = useConnectWallet();
   const [{ connectedChain }, setChain] = useSetChain();
@@ -538,7 +587,8 @@ export default function BetaSwapClient() {
   const [slippage, setSlippage] = useState(DEFAULT_SLIPPAGE_BPS);
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState("");
-  const [rewardMessage, setRewardMessage] = useState("");
+  const [txConfirmed, setTxConfirmed] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [approvalRequired, setApprovalRequired] = useState(false);
   const [checkingApproval, setCheckingApproval] = useState(false);
   const [picker, setPicker] = useState<"in" | "out" | null>(null);
@@ -601,9 +651,7 @@ export default function BetaSwapClient() {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     let cancelled = false;
-    const rpcProvider = new ethers.providers.JsonRpcProvider(
-      "https://bsc-rpc.publicnode.com",
-    );
+    const rpcProvider = new ethers.providers.JsonRpcProvider(BSC_READ_RPC, 56);
 
     const loadSideFromParam = (
       rawAddr: string,
@@ -696,7 +744,7 @@ export default function BetaSwapClient() {
         // Always read BSC balances via dedicated BSC RPC so multichain mobile wallets
         // (e.g. MetaMask on Ethereum/WalletConnect) still show accurate BNB & BEP-20 balances.
         const provider = new ethers.providers.JsonRpcProvider(
-          "https://bsc-rpc.publicnode.com",
+          BSC_READ_RPC,
           56,
         );
         const tokens = [tokenIn, tokenOut].filter(
@@ -733,7 +781,7 @@ export default function BetaSwapClient() {
     return () => {
       cancelled = true;
     };
-  }, [tokenIn, tokenOut, wallet, walletAddress, txHash]);
+  }, [tokenIn, tokenOut, wallet, walletAddress, txHash, refreshNonce]);
   useEffect(() => {
     if (!wallet || !quote || isNativeAddress(tokenIn.address)) {
       setApprovalRequired(false);
@@ -745,7 +793,7 @@ export default function BetaSwapClient() {
       try {
         setCheckingApproval(true);
         const provider = new ethers.providers.JsonRpcProvider(
-          "https://bsc-rpc.publicnode.com",
+          BSC_READ_RPC,
           56,
         );
         const allowance = await new ethers.Contract(
@@ -863,7 +911,7 @@ export default function BetaSwapClient() {
       if (!ethers.utils.isAddress(customAddress))
         throw new Error("Inserisci un contract address valido");
       const provider = new ethers.providers.JsonRpcProvider(
-        "https://bsc-rpc.publicnode.com",
+        BSC_READ_RPC,
         56,
       );
       const contract = new ethers.Contract(customAddress, ERC20_ABI, provider);
@@ -910,8 +958,7 @@ export default function BetaSwapClient() {
     setSending(true);
     setError("");
     setTxHash("");
-    setRewardMessage("");
-    setRewardMessage("");
+    setTxConfirmed(false);
     try {
       // Ensure wallet is on BNB Smart Chain (0x38) using web3-onboard native chain switcher
       if (String(connectedChain?.id || "").toLowerCase() !== "0x38") {
@@ -923,7 +970,7 @@ export default function BetaSwapClient() {
         }
       }
       const bscReadProvider = new ethers.providers.JsonRpcProvider(
-        "https://bsc-rpc.publicnode.com",
+        BSC_READ_RPC,
         56,
       );
       if (
@@ -960,7 +1007,9 @@ export default function BetaSwapClient() {
           })) as string;
           if (!approveTxHash)
             throw new Error("Approval transaction was not submitted");
-          await bscReadProvider.waitForTransaction(approveTxHash, 1, 180000);
+          const approvalReceipt = await waitForBscReceipt(approveTxHash);
+          if (approvalReceipt.status === 0)
+            throw new Error("Token approval reverted on-chain");
           const refreshed = await tokenRead.allowance(
             walletAddress,
             quote.routerAddress,
@@ -996,27 +1045,15 @@ export default function BetaSwapClient() {
       })) as string;
       if (!swapTxHash) throw new Error("Swap transaction was not submitted");
       setTxHash(swapTxHash);
-      await bscReadProvider.waitForTransaction(swapTxHash, 1, 180000);
-      const referrer = window.localStorage.getItem("arb_inc_referrer") || "";
-      const rewardResponse = await fetch("/api/dex-reward", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userWallet: walletAddress,
-          type: "swap",
-          txHash: swapTxHash,
-          referrerWallet: referrer,
-        }),
-      });
-      const rewardBody = await rewardResponse.json();
-      if (!rewardResponse.ok || !rewardBody.success) {
-        throw new Error(
-          rewardBody.error || "Swap confirmed, but points could not be assigned",
-        );
+      const swapReceipt = await waitForBscReceipt(swapTxHash);
+      if (swapReceipt.status === 0) {
+        throw new Error("Swap transaction reverted on-chain");
       }
-      setRewardMessage("100 points added for this completed swap.");
+      setTxConfirmed(true);
       persistTokensToUrl(tokenIn, tokenOut);
-      window.setTimeout(() => window.location.reload(), 1500);
+      setAmountIn("");
+      setQuote(null);
+      setRefreshNonce((n) => n + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Swap failed");
     } finally {
@@ -1334,7 +1371,7 @@ export default function BetaSwapClient() {
               ) : null}
               {txHash && (
                 <Notice>
-                  Swap confirmed.{" "}
+                  {txConfirmed ? "Swap confirmed." : "Swap submitted — confirming on-chain..."}{" "}
                   <a
                     href={`https://bscscan.com/tx/${txHash}`}
                     target="_blank"
@@ -1344,12 +1381,6 @@ export default function BetaSwapClient() {
                   </a>
                 </Notice>
               )}
-              {rewardMessage && <Notice>{rewardMessage}</Notice>}
-              <Notice>
-                Completed swaps earn 100 points per swap after on-chain
-                confirmation. Points are community rewards and have no
-                guaranteed monetary value.
-              </Notice>
             </SwapCard>
           </Layout>
         </Shell>

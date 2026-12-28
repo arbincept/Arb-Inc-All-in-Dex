@@ -42,7 +42,7 @@ const ERC20_ABI = [
 ];
 const WBNB_ABI = [...ERC20_ABI, "function deposit() payable"];
 
-const DEFAULT_RPC = "https://bsc-rpc.publicnode.com";
+const DEFAULT_RPC = "https://bsc-dataseed.bnbchain.org";
 
 const normalizeDecimal = (value: string) => value.replace(',', '.');
 const isNativeBnb = (token: Token) => token.address.toLowerCase() === NATIVE_BNB_ADDRESS;
@@ -272,19 +272,6 @@ export default function ClientWrapper() {
         status: o.status || "active",
       }));
       setOrders(fetchedOrders);
-      const referrer = localStorage.getItem("arb_inc_referrer") || "";
-      fetchedOrders.forEach((o: any) => {
-        if (o.status.toLowerCase() === "filled") {
-          const key = `claimed_limit_${o.id}`;
-          if (!localStorage.getItem(key)) {
-            fetch("/api/dex-reward", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userWallet: walletAddress, type: "limit", txHash: o.id, referrerWallet: referrer }),
-            }).then(() => { localStorage.setItem(key, "true"); alert("🏆 Reward Claimed! 200 points added!"); });
-          }
-        }
-      });
     } catch (e) { console.error(e); setOrders([]); }
   }, [activeTab, maker, walletAddress]);
 
@@ -510,7 +497,7 @@ export default function ClientWrapper() {
         takingAmount: takingAmount.toString(),
         expiredAt: exp,
       });
-      alert("Order created! Points will be awarded when filled.\nNote: Execution depends on KyberSwap liquidity.");
+      alert("Order created!\nNote: Execution depends on KyberSwap liquidity.");
       loadOrders();
       setSellAmount("");
       setBuyAmount("");
@@ -596,7 +583,6 @@ export default function ClientWrapper() {
         <Card>
           <CardTitle>Place Limit Order</CardTitle>
           <LiveStatus>{priceLoading ? "Refreshing market data..." : priceError ? priceError : "Live prices and wallet balances"}</LiveStatus>
-          <div style={{ background: "rgba(244,114,182,0.1)", color: "#F472B6", padding: "10px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", marginBottom: "10px", textAlign: "center" }}>🏆 Earn 200 Points Upon Execution</div>
           <div style={{ background: "rgba(245, 158, 11, 0.1)", color: "#f59e0b", padding: "10px", borderRadius: "8px", fontSize: "12px", marginBottom: "15px", textAlign: "center" }}>⚠️ <strong>BNB nativo:</strong> viene convertito in WBNB dal wallet prima dell&apos;ordine. Il token deve avere liquidità sulla pool.</div>
           <InputGroup>
             <InputLabel><span>You Sell</span><span>{walletAddress ? (balances[sellToken.address] ? parseFloat(balances[sellToken.address]).toFixed(4) : "...") : "Connect wallet"}</span></InputLabel>

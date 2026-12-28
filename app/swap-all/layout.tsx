@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Swap All Tokens | DEX Aggregator | Arbitrage Inception",
   description:
-    "Non-custodial exact-input token swaps on BNB Smart Chain using KyberSwap aggregated liquidity. Quotes are indicative, ARB INC may require higher slippage, and completed swaps can earn 100 community points after confirmation.",
+    "Non-custodial exact-input token swaps on BNB Smart Chain using KyberSwap aggregated liquidity. Quotes are indicative and ARB INC may require higher slippage.",
   keywords: [
     "swap all tokens",
     "BSC swap",
@@ -13,7 +13,6 @@ export const metadata: Metadata = {
     "Uniswap V3",
     "non-custodial token swap",
     "ARB INC swap",
-    "100 points per swap",
     "token exchange",
   ],
   alternates: {
@@ -22,7 +21,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Swap All Tokens | DEX Aggregator | Arbitrage Inception",
     description:
-      "Non-custodial BSC swaps with indicative KyberSwap quotes, token-specific slippage, ARB INC transfer-tax considerations, and 100 community points after a confirmed swap.",
+      "Non-custodial BSC swaps with indicative KyberSwap quotes, token-specific slippage, and ARB INC transfer-tax considerations.",
     url: "https://arbitrage-inc.exchange/swap-all",
     siteName: "Arbitrage Inception",
     images: [
@@ -38,7 +37,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Swap All Tokens | DEX Aggregator | Arbitrage Inception",
     description:
-      "Non-custodial BSC swaps with indicative quotes, token-specific risks, and community reward points after confirmation.",
+      "Non-custodial BSC swaps with indicative quotes and token-specific slippage protection.",
     images: ["https://arbitrage-inc.exchange/logo.jpg"],
   },
 };

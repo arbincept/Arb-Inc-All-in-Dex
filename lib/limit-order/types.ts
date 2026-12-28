@@ -347,7 +347,7 @@ export const DEFAULT_CONFIG: LimitOrderConfig = {
 		chargeFeeBy: "currency_out",
 		isInBps: true,
 	},
-	rpcUrl: "https://bsc.publicnode.com",
+	rpcUrl: "https://bsc-dataseed.bnbchain.org",
 };
 
 // ============================================

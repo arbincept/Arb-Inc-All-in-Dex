@@ -20,7 +20,7 @@ init({
 			id: "0x38",
 			token: "BNB",
 			label: "BNB Smart Chain",
-			rpcUrl: "https://bsc.publicnode.com",
+			rpcUrl: "https://bsc-dataseed.bnbchain.org",
 		},
 	],
 	appMetadata: {
