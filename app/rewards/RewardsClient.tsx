@@ -595,10 +595,10 @@ export default function RewardsClient() {
 						Epoch Cadence
 					</div>
 					<div style={{ fontSize: "20px", fontWeight: "800", color: "#f8fafc", margin: "6px 0 2px" }}>
-						~3.5 Days
+						{data.epochCadenceLabel}
 					</div>
 					<div style={{ fontSize: "12px", color: "#64748b" }}>
-						5,003 min automated batches
+						{data.distributionIntervalMinutes.toLocaleString()} min live RevShare cycle
 					</div>
 				</div>
 

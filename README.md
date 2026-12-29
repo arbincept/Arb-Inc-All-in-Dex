@@ -72,7 +72,7 @@ The test command covers financial math and Web3 security logic. These commands a
 ## How it fits together
 
 - **Wallet-based trading:** the frontend connects a user's wallet to non-custodial swap, bridge, and limit-order integrations.
-- **Automated RevShare:** 50% of the 4% ARB INC token transfer tax is pushed automatically on-chain in native BNB every RevShare epoch (~3.5 days / 5,003-minute batches) to qualified holders (>= 2,500,000 ARB), while 50% (25/25) is allocated to protocol development and operations. No manual claiming, off-chain points, or server hot-wallet signers are used.
+- **Automated RevShare:** 50% of the 4% ARB INC token transfer tax is pushed automatically on-chain in native BNB on RevShare's live automated payout cadence to qualified holders (>= 2,500,000 ARB), while 50% (25/25) is allocated to protocol development and operations. No manual claiming, off-chain points, or server hot-wallet signers are used.
 - **Live telemetry:** the dashboard reads on-chain reserves, DexScreener liquidity/volume (`/api/apr`), and live RevShare epoch status (`/api/revshare/epoch`) directly, without any off-chain database or leaderboard; see [API documentation](docs/API.md) for endpoint details.
 
 ## Fees and deployment notes

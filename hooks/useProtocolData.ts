@@ -23,6 +23,8 @@ export const useProtocolData = (
 		aprSource: "",
 		timerDisplay: "...",
 		isProcessing: false,
+		distributionIntervalMinutes: 1244,
+		epochCadenceLabel: "~20h 44m",
 	});
 
 	useEffect(() => {
@@ -126,21 +128,36 @@ export const useProtocolData = (
 
 		// Synchronize live countdown with exact RevShare epoch
 		let targetPayoutMs: number | null = null;
+		let apiIsProcessing = false;
 
 		const fetchRevshareEpoch = async () => {
 			try {
 				const res = await fetch("/api/revshare/epoch");
 				if (res.ok) {
 					const epochData = await res.json();
+					if (epochData.distributionIntervalMinutes || epochData.cadenceLabel) {
+						setData((prev) => ({
+							...prev,
+							distributionIntervalMinutes:
+								epochData.distributionIntervalMinutes ??
+								prev.distributionIntervalMinutes,
+							epochCadenceLabel:
+								epochData.cadenceLabel ?? prev.epochCadenceLabel,
+						}));
+					}
 					if (epochData.isProcessing) {
+						apiIsProcessing = true;
+						targetPayoutMs = epochData.targetNextPayoutMs ?? Date.now();
 						setData((prev) => ({
 							...prev,
 							isProcessing: true,
 							timerDisplay: "Processing...",
 						}));
 					} else if (epochData.remainingMs !== undefined) {
+						apiIsProcessing = false;
 						targetPayoutMs = Date.now() + epochData.remainingMs;
 					} else if (epochData.targetNextPayoutMs) {
+						apiIsProcessing = false;
 						targetPayoutMs = epochData.targetNextPayoutMs;
 					}
 				}
@@ -152,34 +169,33 @@ export const useProtocolData = (
 		fetchRevshareEpoch();
 		const epochInterval = setInterval(fetchRevshareEpoch, 30000);
 
-		// Fallback baseline if API hasn't resolved yet
-		const FALLBACK_LAST_PAYOUT = new Date("2026-11-15T22:05:18Z").getTime();
-		const INTERVAL = 5003 * 60 * 1000; // 5,003 minutes RevShare cycle (~3.47 days)
+		// Fallback baseline if API hasn't resolved yet (UTC-03:00 RevShare timestamp)
+		const FALLBACK_LAST_PAYOUT = Date.parse("2026-12-29T03:33:13-03:00");
+		const INTERVAL = 1244 * 60 * 1000; // Live RevShare distribution interval
 
 		const tInterval = setInterval(() => {
 			const now = Date.now();
 			let nextPayout = targetPayoutMs;
 
 			if (!nextPayout) {
-				const elapsed = now - FALLBACK_LAST_PAYOUT;
+				const elapsed = Math.max(0, now - FALLBACK_LAST_PAYOUT);
 				const cycles = Math.floor(elapsed / INTERVAL);
 				nextPayout = FALLBACK_LAST_PAYOUT + (cycles + 1) * INTERVAL;
 			}
 
 			const diff = nextPayout - now;
 
-			if (diff <= 0 && diff >= -300000) {
+			if (apiIsProcessing || diff <= 0) {
 				setData((prev) => ({
 					...prev,
 					isProcessing: true,
 					timerDisplay: "Processing...",
 				}));
 			} else {
-				const effectiveDiff = diff < 0 ? 0 : diff;
-				const totalSec = Math.floor(effectiveDiff / 1000);
+				const totalSec = Math.ceil(diff / 1000);
 				const h = Math.floor(totalSec / 3600);
 				const m = Math.floor((totalSec % 3600) / 60);
-				const s = Math.floor(totalSec % 60);
+				const s = totalSec % 60;
 
 				setData((prev) => ({
 					...prev,
