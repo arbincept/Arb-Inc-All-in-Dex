@@ -90,6 +90,8 @@ Read the [contract disclosures](AUDIT.md), [security documentation](docs/SECURIT
 
 - **DefiLlama:** fee adapter contributions [#6275](https://github.com/DefiLlama/dimension-adapters/pull/6275) and [#9453](https://github.com/DefiLlama/dimension-adapters/pull/9453).
 - **Awesome-Web3:** included through [merged submission #796](https://github.com/ahmet/awesome-web3/pull/796).
+- **Awesome-Ethereum:** included through [merged submission #96](https://github.com/bekatom/awesome-ethereum/pull/96).
+- **Awesome-Telegram:** official community channel included through [merged submission #207](https://github.com/kalanakt/awesome-telegram/pull/207).
 
 ## Contribute
 
